@@ -3,6 +3,13 @@
 {{ $pkg := base $.Config.Package }}
 {{ template "header" $ }}
 
+import (
+	"context"
+
+	"entgo.io/contrib/entgql"
+	{{- template "helper/gotools/nodeimports" $ }}
+)
+
 	{{- range $node := $.Nodes }}
 		{{- range $i, $e := $node.Edges }}
 			{{- if eq $e.Type.EdgeSchema.ID nil}}

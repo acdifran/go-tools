@@ -3,6 +3,14 @@
 {{ $pkg := base $.Config.Package }}
 {{ template "header" $ }}
 
+import (
+	"context"
+	"fmt"
+
+	"github.com/acdifran/go-tools/pulid"
+	{{- template "helper/gotools/nodeimports" $ }}
+)
+
 // NodeExists reports whether id names a row visible in ctx. It runs that type's own query, so its privacy
 // policy and interceptors decide, and it selects nothing but existence.
 func (c *Client) NodeExists(ctx context.Context, id pulid.ID) (bool, error) {

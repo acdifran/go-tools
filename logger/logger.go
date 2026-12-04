@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sync/atomic"
 
 	"entgo.io/ent"
@@ -295,6 +296,8 @@ func AppendCtx(parent context.Context, attr slog.Attr) context.Context {
 	}
 
 	if v, ok := parent.Value(slogFields).([]slog.Attr); ok {
+		// Clone so the derived context never writes into the parent's backing array.
+		v = slices.Clone(v)
 		// Check if attribute with same key exists
 		for i, existing := range v {
 			if existing.Key == attr.Key {
@@ -302,8 +305,7 @@ func AppendCtx(parent context.Context, attr slog.Attr) context.Context {
 				return context.WithValue(parent, slogFields, v)
 			}
 		}
-		v = append(v, attr)
-		return context.WithValue(parent, slogFields, v)
+		return context.WithValue(parent, slogFields, append(v, attr))
 	}
 
 	v := []slog.Attr{attr}

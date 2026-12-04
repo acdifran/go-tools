@@ -3,6 +3,11 @@
 
 {{ template "header" $ }}
 
+import (
+	"context"
+	{{- template "helper/gotools/nodeimports" $ }}
+)
+
 type actionCtxKey struct{}
 
 func NewActionsContext(parent context.Context, actions []string) context.Context {

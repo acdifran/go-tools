@@ -9,7 +9,9 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect/sql"
 	"github.com/acdifran/go-tools/ent/softdelete"
+	{{- template "helper/gotools/nodeimports" $ }}
 )
 
 var SoftDeleteEdges = []softdelete.Edge{

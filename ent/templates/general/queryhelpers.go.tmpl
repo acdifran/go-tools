@@ -3,6 +3,12 @@
 
 {{ template "header" $ }}
 
+import (
+	"context"
+
+	"entgo.io/ent"
+)
+
 {{- range $node := $.Nodes }}
 
 	// FirstOrNil returns the first entity from the query or nil if there aren't any

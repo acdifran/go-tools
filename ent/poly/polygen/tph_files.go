@@ -187,9 +187,12 @@ func writeTPH(g *gen.Graph) error {
 	return writeTPHEdges(g, m)
 }
 
+// Listed so goimports needn't parse every other file in the package to find them, which is slow in a large one.
+const tphEdgesImports = "import (\n\t\"context\"\n\n\t\"github.com/acdifran/go-tools/pulid\"\n)\n"
+
 func writeTPHEdges(g *gen.Graph, m *tphModel) error {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%spackage %s\n\n%s\n", header, pkgName(m.Package), polyMapSrc)
+	fmt.Fprintf(&b, "%spackage %s\n\n%s\n%s\n", header, pkgName(m.Package), tphEdgesImports, polyMapSrc)
 	b.WriteString("// PolyNode turns a TPH table's row from Noder into its variant; node and nodes resolvers return it.\nfunc PolyNode(n Noder) Noder {\n\tswitch b := n.(type) {\n")
 	for _, p := range m.Patterns {
 		fmt.Fprintf(&b, "\tcase *%s:\n\t\treturn %sOf(b)\n", p.BaseName(), lowerFirst(p.Name))

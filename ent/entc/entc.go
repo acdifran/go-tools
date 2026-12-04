@@ -1,8 +1,10 @@
 package entc
 
 import (
+	"bytes"
 	"embed"
 	"fmt"
+	"go/format"
 	"io/fs"
 	"log"
 	"os"
@@ -69,15 +71,18 @@ func BuildEntTemplates(
 				entName,
 				strings.ToLower(node.Name)+"_"+template.Name()+".go",
 			)
-			file, err := os.Create(filename)
-			if err != nil {
-				log.Fatalf("creating file %s: %v", filename, err)
-			}
-			defer file.Close()
-
-			err = template.ExecuteTemplate(file, template.Name(), data)
-			if err != nil {
+			var buf bytes.Buffer
+			if err := template.ExecuteTemplate(&buf, template.Name(), data); err != nil {
 				log.Fatalf("executing template for %s: %v", node.Name, err)
+			}
+			// Written formatted so the package compiled before the project's formatter runs
+			// (e.g. by gqlgen loading it) is the one that gets committed, and stays cached.
+			src, err := format.Source(buf.Bytes())
+			if err != nil {
+				log.Fatalf("formatting %s: %v", filename, err)
+			}
+			if err := os.WriteFile(filename, src, 0o644); err != nil {
+				log.Fatalf("writing file %s: %v", filename, err)
 			}
 		}
 	}

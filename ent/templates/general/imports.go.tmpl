@@ -1,0 +1,25 @@
+{{/* A generated file that leaves out an import makes goimports parse every other file in its package to
+find it, which takes most of codegen's time in a large package. These add what the templates use, and
+goimports drops whatever a file doesn't. */}}
+
+{{/* goimports drops a duplicate import only within one import group, and otherwise the file doesn't
+compile. So this adds only what ent's "import" template lacks, only in a node's files (graph-level
+templates such as entgql's add import blocks of their own), and has no whitespace outside the quotes,
+since a blank line would start a new group. */}}
+{{ define "import/additional/gotools" }}{{ if ne $.Config.Package $.Package }}
+	"encoding/json"
+	"io"
+	"strconv"{{ end }}{{ end }}
+
+{{ define "helper/gotools/nodeimports" }}
+	{{- range $n := $.Nodes }}
+	{{ $n.PackageAlias }} "{{ $.Config.Package }}/{{ $n.PackageDir }}"
+	{{- end }}
+	"{{ $.Config.Package }}/predicate"
+{{- end }}
+
+{{ define "helper/gotools/viewerimport" }}
+	{{- with $.Annotations.ViewerPkg }}
+	"{{ . }}"
+	{{- end }}
+{{- end }}

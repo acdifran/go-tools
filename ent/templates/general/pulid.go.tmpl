@@ -3,6 +3,14 @@
 {{ $pkg := base $.Config.Package }}
 {{ template "header" $ }}
 
+import (
+	"context"
+	"fmt"
+
+	"github.com/acdifran/go-tools/pulid"
+	{{- template "helper/gotools/nodeimports" $ }}
+)
+
 // prefixMap maps PULID prefixes to table names.
 var prefixMap = map[pulid.ID]string{
 	{{- range $node := $.Nodes }}
