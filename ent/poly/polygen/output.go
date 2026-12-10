@@ -63,6 +63,16 @@ type pointer struct {
 	Edges []*pointerEdge
 }
 
+func (p *pointer) Imports() []string {
+	var out []string
+	for _, e := range p.Edges {
+		if pkg := e.P.Package(); !slices.Contains(out, pkg) {
+			out = append(out, pkg)
+		}
+	}
+	return out
+}
+
 type edgeInterface struct {
 	Name string
 	P    *tpcPattern
@@ -294,7 +304,8 @@ var funcs = template.FuncMap{
 		}
 		return f.Type.String()
 	},
-	"isString": func(f *gen.Field) bool { return f.Type.Type == field.TypeString },
+	"isString":       func(f *gen.Field) bool { return f.Type.Type == field.TypeString },
+	"updateBuilders": func(node string) []string { return []string{node + "Update", node + "UpdateOne"} },
 }
 
 // writeOutput writes the poly API into the generated package. Files it owns start with poly_, so a removed
@@ -540,7 +551,7 @@ func (n *{{ $n }}) {{ $E }}ID() *{{ $p.IDType }} {
 }
 {{- range $e.Members }}
 
-func (n *{{ $n }}) From{{ .T.Name }}() bool { return n.{{ .Field.StructField }} != nil }
+func (n *{{ $n }}) {{ if $e.Prefixed }}{{ $E }}{{ end }}From{{ .T.Name }}() bool { return n.{{ .Field.StructField }} != nil }
 {{- end }}
 
 func (m *{{ $n }}Mutation) {{ $E }}ID() (r {{ $p.IDType }}, exists bool) {
@@ -552,15 +563,49 @@ func (m *{{ $n }}Mutation) {{ $E }}ID() (r {{ $p.IDType }}, exists bool) {
 	return
 }
 
+{{- $mutable := not (index $e.Members 0).Field.Immutable }}
+
 // Set{{ $E }}ID picks the member from the id's prefix.
+{{- if $mutable }} Setting one clears the others, since only one can be set.{{ end }}
 func (m *{{ $n }}Mutation) Set{{ $E }}ID(id {{ $p.IDType }}) {
 	switch {
 	{{- range $mem := $p.Members }}{{ range $e.Members }}{{ if eq .T.Name $mem.T.Name }}
 	case strings.HasPrefix(string(id), "{{ $mem.Prefix }}"):
+		{{- if $mutable }}
+		m.clear{{ $E }}Except("{{ .Field.Name }}")
+		m.{{ .Field.MutationReset }}()
+		{{- end }}
 		m.{{ .Field.MutationSet }}(id)
 	{{- end }}{{ end }}{{ end }}
 	}
 }
+{{- if $mutable }}
+
+func (m *{{ $n }}Mutation) clear{{ $E }}Except(field string) {
+	{{- range $e.Members }}
+	if field != "{{ .Field.Name }}" {
+		m.{{ .Field.MutationReset }}()
+		if !m.Op().Is(OpCreate) {
+			m.{{ .Field.MutationClear }}()
+		}
+	}
+	{{- end }}
+}
+{{- range $b := updateBuilders $n }}
+
+func (u *{{ $b }}) Set{{ $E }}ID(id {{ $p.IDType }}) *{{ $b }} {
+	u.mutation.Set{{ $E }}ID(id)
+	return u
+}
+{{- if $e.Optional }}
+
+func (u *{{ $b }}) Clear{{ $E }}() *{{ $b }} {
+	u.mutation.clear{{ $E }}Except("")
+	return u
+}
+{{- end }}
+{{- end }}
+{{- end }}
 
 func (c *{{ $n }}Create) Set{{ $E }}ID(id {{ $p.IDType }}) *{{ $n }}Create {
 	c.mutation.Set{{ $E }}ID(id)
@@ -615,8 +660,8 @@ var whereTmpl = header + `package {{ .T.T.Package }}
 
 import (
 	"{{ .M.Package }}/predicate"
-	{{- range $e := .T.Edges }}
-	"{{ $.M.Package }}/{{ $e.P.Package }}"
+	{{- range .T.Imports }}
+	"{{ $.M.Package }}/{{ . }}"
 	{{- end }}
 )
 {{ $n := .T.T.Name }}
@@ -661,7 +706,7 @@ import (
 
 func init() {
 	{{- range .Pointers }}{{ $n := .T.Name }}
-	{{ base $.Package }}.PolyRegisterHooks("{{ $n }}", poly.EdgeHooks(schema.{{ $n }}{}.Edges()))
+	{{ base $.Package }}.PolyRegisterHooks("{{ $n }}", poly.SchemaEdgeHooks(schema.{{ $n }}{}))
 	{{- end }}
 }
 `

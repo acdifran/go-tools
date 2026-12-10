@@ -57,6 +57,25 @@ func TestWriteOutputGeneratesSharedPredicates(t *testing.T) {
 			t.Errorf("asset's poly edge is missing %q", want)
 		}
 	}
+	patterns := read("poly_patterns.go")
+	for want, n := range map[string]int{
+		"func (n *File) FromUser() bool":                               1,
+		"func (n *File) CreatedByFromUser() bool":                      1,
+		"func (n *File) CreatedBy(ctx context.Context) (Actor, error)": 1,
+		"func (n *File) Owner(ctx context.Context) (Actor, error)":     1,
+		"func (u *FileUpdate) SetOwnerID(id int) *FileUpdate":          1,
+		"func (u *FileUpdateOne) SetOwnerID(id int) *FileUpdateOne":    1,
+		"func (u *FileUpdateOne) SetCreatedByID(":                      0,
+		"func (u *FileUpdateOne) ClearOwner(":                          0,
+		"func (u *TicketUpdateOne) ClearAssignee() *TicketUpdateOne":   1,
+	} {
+		if got := strings.Count(patterns, want); got != n {
+			t.Errorf("poly_patterns.go has %d of %q, want %d", got, want, n)
+		}
+	}
+	if got := strings.Count(read("file/poly_where.go"), `"example.com/ent/actor"`); got != 1 {
+		t.Errorf("file's predicates import the pattern's package %d times, want once", got)
+	}
 	if strings.Contains(read("poly_patterns.go"), "CollectFields") {
 		t.Error("a pattern without entgql.Implements got GraphQL field collection")
 	}

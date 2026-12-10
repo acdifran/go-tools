@@ -58,3 +58,21 @@ func TestTPHEdgeQueriesConvertRows(t *testing.T) {
 		}
 	}
 }
+
+func TestEdgeAliasPicksTheWholeEdgeName(t *testing.T) {
+	names := map[string]string{
+		"ConnectionPattern":           "Connection",
+		"CopiedFromConnectionPattern": "CopiedFromConnection",
+	}
+	for decl, want := range map[string]string{
+		"HasConnectionPattern":              "HasConnection",
+		"CopiedFromConnectionPatternColumn": "CopiedFromConnectionColumn",
+	} {
+		if got, ok := edgeAlias(decl, names); !ok || got != want {
+			t.Errorf("edgeAlias(%s) = %s, %v, want %s", decl, got, ok, want)
+		}
+	}
+	if got, ok := edgeAlias("FieldName", names); ok {
+		t.Errorf("FieldName got alias %s", got)
+	}
+}

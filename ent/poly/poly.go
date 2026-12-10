@@ -158,6 +158,8 @@ type RefAnnotation struct {
 	Inverse bool
 	Many    bool
 	Field   string
+	// ColumnPrefix starts each member's column and edge name.
+	ColumnPrefix string
 	// Annotations for every member edge, and for one member's edge, keyed by annotation name.
 	All     map[string]json.RawMessage
 	Members map[string]map[string]json.RawMessage
@@ -176,6 +178,7 @@ type EdgeBuilder struct {
 	inverse    bool
 	many       bool
 	field      string
+	prefix     string
 	all        []schema.Annotation
 	members    map[string][]schema.Annotation
 	hooks      []ent.Hook
@@ -194,6 +197,7 @@ func To(name string, p Pattern) *EdgeBuilder {
 		inverse:    false,
 		many:       false,
 		field:      "",
+		prefix:     "",
 		all:        nil,
 		members:    map[string][]schema.Annotation{},
 		hooks:      nil,
@@ -213,6 +217,10 @@ func (b *EdgeBuilder) Many() *EdgeBuilder { b.many = true; return b }
 
 // Field binds an edge into a TPH pattern to a foreign key field the schema declares.
 func (b *EdgeBuilder) Field(name string) *EdgeBuilder { b.field = name; return b }
+
+// ColumnPrefix sets apart the columns of a second edge from one schema into the same TPC pattern, which are
+// otherwise named after the members alone: created_by makes user_id created_by_user_id.
+func (b *EdgeBuilder) ColumnPrefix(p string) *EdgeBuilder { b.prefix = p; return b }
 
 func (b *EdgeBuilder) Optional() *EdgeBuilder  { b.optional = true; return b }
 func (b *EdgeBuilder) Immutable() *EdgeBuilder { b.immutable = true; return b }
@@ -252,18 +260,19 @@ func (b *EdgeBuilder) Privacy(p privacystage.Policy) *EdgeBuilder {
 
 func (b *EdgeBuilder) Descriptor() *edge.Descriptor {
 	ref := RefAnnotation{
-		Pattern:    Name(b.p),
-		Storage:    b.p.polyStorage(),
-		Optional:   b.optional,
-		Immutable:  b.immutable,
-		Ref:        b.ref,
-		Implements: b.implements,
-		Comment:    b.comment,
-		Inverse:    b.inverse,
-		Many:       b.many,
-		Field:      b.field,
-		All:        encode(b.all),
-		Members:    map[string]map[string]json.RawMessage{},
+		Pattern:      Name(b.p),
+		Storage:      b.p.polyStorage(),
+		Optional:     b.optional,
+		Immutable:    b.immutable,
+		Ref:          b.ref,
+		Implements:   b.implements,
+		Comment:      b.comment,
+		Inverse:      b.inverse,
+		Many:         b.many,
+		Field:        b.field,
+		ColumnPrefix: b.prefix,
+		All:          encode(b.all),
+		Members:      map[string]map[string]json.RawMessage{},
 	}
 	for member, as := range b.members {
 		ref.Members[member] = encode(as)
@@ -305,6 +314,20 @@ func typeName(v any) string {
 }
 
 func Edges(edges ...ent.Edge) []ent.Edge { return edges }
+
+// SchemaEdgeHooks are the hooks of every poly edge on a schema, its mixins' edges included.
+func SchemaEdgeHooks(s interface{ Mixin() []ent.Mixin }) []ent.Hook { return EdgeHooks(allEdges(s)) }
+
+func allEdges(s interface{ Mixin() []ent.Mixin }) []ent.Edge {
+	var edges []ent.Edge
+	for _, m := range Mixins(s) {
+		edges = append(edges, m.Edges()...)
+	}
+	if es, ok := s.(interface{ Edges() []ent.Edge }); ok {
+		edges = append(edges, es.Edges()...)
+	}
+	return edges
+}
 
 // EdgeHooks are registered as client hooks by the generated code, so they run before the schema's hooks.
 func EdgeHooks(edges []ent.Edge) []ent.Hook {

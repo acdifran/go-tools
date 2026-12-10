@@ -4,6 +4,7 @@ package schema
 import (
 	"entgo.io/ent"
 	"entgo.io/ent/schema/edge"
+	"entgo.io/ent/schema/mixin"
 	"github.com/acdifran/go-tools/ent/poly"
 )
 
@@ -28,3 +29,28 @@ func (Asset) Edges() []ent.Edge {
 type Note struct{ ent.Schema }
 
 func (Note) Edges() []ent.Edge { return []ent.Edge{poly.To("author", ActorPattern{}).Ref("notes")} }
+
+type OwnedMixin struct{ mixin.Schema }
+
+func (OwnedMixin) Edges() []ent.Edge {
+	return []ent.Edge{poly.To("owner", ActorPattern{}).Implements("WithOwner")}
+}
+
+// File points at the same pattern twice, once from a mixin.
+type File struct{ ent.Schema }
+
+func (File) Mixin() []ent.Mixin { return []ent.Mixin{OwnedMixin{}} }
+
+func (File) Edges() []ent.Edge {
+	return []ent.Edge{
+		poly.To("created_by", ActorPattern{}).
+			ColumnPrefix("created_by").
+			Optional().
+			Immutable().
+			Implements("WithCreatedBy"),
+	}
+}
+
+type Ticket struct{ ent.Schema }
+
+func (Ticket) Edges() []ent.Edge { return []ent.Edge{poly.To("assignee", ActorPattern{}).Optional()} }

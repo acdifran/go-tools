@@ -20,7 +20,9 @@ type PolyEdge struct {
 	Optional   bool
 	Implements []string
 	Comment    string
-	Members    []PolyMember
+	// Prefixed edges name their From<Member> methods after the edge, so two edges' don't collide.
+	Prefixed bool
+	Members  []PolyMember
 }
 
 type PolyMember struct {
@@ -108,12 +110,17 @@ func expandTPC(
 		Optional:   ref.Optional,
 		Implements: ref.Implements,
 		Comment:    ref.Comment,
+		Prefixed:   ref.ColumnPrefix != "",
 		Members:    nil,
 	}
 	var edges []*load.Edge
 	cols := make([]string, len(members))
 	for i, m := range members {
-		fk := snake(m.Name) + "_id"
+		member := snake(m.Name)
+		if ref.ColumnPrefix != "" {
+			member = ref.ColumnPrefix + "_" + member
+		}
+		fk := member + "_id"
 		cols[i] = fk
 		f, err := fkField(m, fk, ref.Immutable)
 		if err != nil {
@@ -123,7 +130,7 @@ func expandTPC(
 			return nil, pe, err
 		}
 		e := &load.Edge{
-			Name:        snake(m.Name),
+			Name:        member,
 			Type:        m.Name,
 			Unique:      true,
 			Field:       fk,

@@ -6,7 +6,7 @@ import (
 )
 
 // Privacy is everything with privacy rules on a schema, in the order a schema reads: its mixins, then each pattern's
-// mixins and the pattern, then its poly edges, then the schema.
+// mixins and the pattern, then every poly edge, then the schema.
 func Privacy(s interface{ Mixin() []ent.Mixin }) []privacystage.Contributor {
 	var out []privacystage.Contributor
 	addMixins := func(ms []ent.Mixin) {
@@ -25,11 +25,9 @@ func Privacy(s interface{ Mixin() []ent.Mixin }) []privacystage.Contributor {
 			}
 		}
 	}
-	if es, ok := s.(interface{ Edges() []ent.Edge }); ok {
-		for _, e := range es.Edges() {
-			if b, ok := e.(*EdgeBuilder); ok && b.privacy != nil {
-				out = append(out, edgePrivacy{name: b.name, p: *b.privacy})
-			}
+	for _, e := range allEdges(s) {
+		if b, ok := e.(*EdgeBuilder); ok && b.privacy != nil {
+			out = append(out, edgePrivacy{name: b.name, p: *b.privacy})
 		}
 	}
 	if c, ok := s.(privacystage.Contributor); ok {

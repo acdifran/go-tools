@@ -58,6 +58,7 @@ func (a ActorMethods) Greet(name string) string { return name }
 		"Agent": object("Agent", firstName),
 		"Asset": object("Asset"),
 		"Note":  object("Note"),
+		"File":  object("File"),
 	}}
 	if err := SchemaHook(g, s); err != nil {
 		t.Fatal(err)
@@ -87,6 +88,11 @@ func (a ActorMethods) Greet(name string) string { return name }
 		{"Note", "author", "Actor!"},
 		{"Note", "authorID", "ID!"},
 		{"WithActor", "actor", "Actor"},
+		{"File", "owner", "Actor!"},
+		{"File", "createdBy", "Actor"},
+		{"File", "createdByID", "ID"},
+		{"WithOwner", "owner", "Actor"},
+		{"WithCreatedBy", "createdBy", "Actor"},
 	} {
 		if got := field(c.def, c.field); got != c.want {
 			t.Errorf("%s.%s is %s, want %s", c.def, c.field, got, c.want)

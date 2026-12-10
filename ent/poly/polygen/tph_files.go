@@ -216,12 +216,13 @@ func writeTPHEdges(g *gen.Graph, m *tphModel) error {
 		}
 		var pb strings.Builder
 		fmt.Fprintf(&pb, "%spackage %s\n\n", header, edges[0].T.Package())
+		names := map[string]string{}
 		for _, e := range edges {
-			from, to := e.Edge.StructField(), pascalOf(e.Name)
-			for _, d := range decls {
-				if strings.Contains(d.name, from) {
-					reexport(&pb, "", d.name, strings.ReplaceAll(d.name, from, to), d.kind)
-				}
+			names[e.Edge.StructField()] = pascalOf(e.Name)
+		}
+		for _, d := range decls {
+			if alias, ok := edgeAlias(d.name, names); ok {
+				reexport(&pb, "", d.name, alias, d.kind)
 			}
 		}
 		src := strings.ReplaceAll(pb.String(), " = .", " = ")
@@ -233,6 +234,20 @@ func writeTPHEdges(g *gen.Graph, m *tphModel) error {
 		}
 	}
 	return nil
+}
+
+// One edge's name can end another's (Connection, CopiedFromConnection), so a declaration belongs to the longest match.
+func edgeAlias(decl string, names map[string]string) (string, bool) {
+	longest := ""
+	for from := range names {
+		if strings.Contains(decl, from) && len(from) > len(longest) {
+			longest = from
+		}
+	}
+	if longest == "" {
+		return "", false
+	}
+	return strings.ReplaceAll(decl, longest, names[longest]), true
 }
 
 func pascalOf(s string) string { return gen.Funcs["pascal"].(func(string) string)(s) }
