@@ -29,14 +29,6 @@ func OrgFromMutation(ctx context.Context, mutation WithOrgID) *Organization {
 
 {{- range $node := $.Nodes }}
 
-	// New{{ $node.Name }}WithClient returns the given {{ $node.Name }} but with the
-	// passed client instead of the one it was fetched with.
-	func New{{ $node.Name }}WithClient({{ $node.Receiver }} {{ $node.Name }}, client *Client) *{{ $node.Name }} {
-		new{{ $node.Name }} := {{ $node.Receiver }}
-		{{ $node.Receiver }}.config = client.config
-		return &new{{ $node.Name }}
-	}
-
 	{{ if eq $node.EdgeSchema.ID nil}}
 	func (m *{{ $node.Name }}Mutation) OldValue(ctx context.Context) (*{{ $node.Name }}, error) {
 		switch {
